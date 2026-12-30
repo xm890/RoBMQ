@@ -1,0 +1,6 @@
+torch>=2.1
+numpy>=1.22
+safetensors>=0.4
+# Optional (only needed when collecting activations directly via HuggingFace models in Stage 1):
+# transformers>=4.40
+# accelerate>=0.30

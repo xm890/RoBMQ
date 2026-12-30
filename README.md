@@ -10,8 +10,8 @@
 Given any local HuggingFace MoE checkpoint, RoBMQ verifies network compatibility via zero-copy header inspection and executes a coupled three-stage pipeline—**multi-domain routing capture (`calib/`)**, **exact physical-budget global ILP bit allocation (`bit_selection/`)**, and **bit-aware AWQ scaling with routing-weighted INT-GPTQ (`quantization/`)**—to export a self-contained, integrity-verified quantized model.
 
 **At a Glance (GLM5.3-Flash, 288-Expert MoE, `group_size=128`):**
-- **3.340 physical bits/weight** (`{3, 4}`-bit mix, `118.36 GiB` experts): **79.1% smaller** than BF16 (`567.00 GiB`) and **19.6% smaller** than 4-bit AWQ (`4.156 bpw`, `147.29 GiB`).
-- **Matches or outperforms 4-bit AWQ on execution-verified coding**: **96.95%** HumanEval (`+0.61%` vs. AWQ4; within 1 problem of BF16 `97.56%`), **90.71%** HumanEval+ (`+2.14%` vs. AWQ4), **95.48%** MBPP (`+1.13%` vs. AWQ4), and **26.67%** CodeContests (`44/165`, exact tie with AWQ4).
+- **3.340 physical bits/weight** (`{3, 4}`-bit mix, `118.36 GiB` experts): **79.1% smaller** than BF16 (`567.00 GiB`) and **19.6% smaller** than uniform 4-bit baselines (`4.156 bpw`, `147.29 GiB`).
+- **Strong sub-4-bit coding accuracy vs. 4-bit baselines**: Achieves **77.45%** 4-benchmark average—outperforming 4-bit **AWQ** (`76.48%`) and 4-bit **OmniQuant** (`76.51%`), leading all methods on **HumanEval+** (`90.71%`) and **MBPP** (`95.48%`), and staying within `0.38%` of uniform 4-bit **GPTQ** (`77.83%`) at **19.6% lower expert memory**.
 - **Minimal dependencies**: Only `torch`, `numpy`, and `safetensors` (zero external MILP solvers; no packaging overhead).
 
 <p align="center">
@@ -51,14 +51,17 @@ A zero-dependency exact lower-convex-hull MCKP solver enforces global budgets to
 
 All evaluations below were conducted on **GLM5.3-Flash** (**42 routed MoE layers, 288 experts/layer, top-8 routing, `group_size=128`**) served under identical vLLM TP8 evaluation protocols (`temperature=0`, `seed=0`) and isolated official judges.
 
-Even with **19.6% smaller expert storage** (**RoBMQ**: `{3, 4}`-bit, `3.340 bpw`, `118.36 GiB` vs. **AWQ4**: `4.156 bpw`, `147.29 GiB`) and general multi-domain calibration (whereas the AWQ4 baseline used coding-specific calibration), **RoBMQ** matches or outperforms 4-bit AWQ across all execution-verified coding suites:
+All 4-bit baselines (**AWQ**, **GPTQ**, and **OmniQuant** with LET+LWC) use uniform 4-bit weights (`4.156 bpw`, `147.29 GiB` experts), whereas **RoBMQ** operates at `{3, 4}`-bit mixed precision (`3.340 bpw`, `118.36 GiB` experts — **19.6% smaller**):
 
-| Benchmark | Samples | Metric | AWQ4 | **RoBMQ** | Delta |
-|---|---:|---|---:|---:|---:|
-| **HumanEval** | 164 | `pass@1` | 96.34% | **96.95%** | **+0.61%** |
-| **HumanEval+** | 140 | `Base / Plus` | 95.00% / 88.57% | **95.00% / 90.71%** | **0.00% / +2.14%** |
-| **MBPP** | 354 | `pass@1` | 94.35% | **95.48%** | **+1.13%** |
-| **CodeContests** | 165 | `pass@1` | 26.67% | **26.67%** | **0.00%** |
+| Benchmark | Samples | Metric | AWQ | GPTQ | OmniQuant | **RoBMQ** |
+|---|---:|---|---:|---:|---:|---:|
+| **HumanEval** | 164 | `pass@1` | 96.34% | 96.95% | **97.56%** | 96.95% |
+| **HumanEval+** | 140 | `Base / Plus` | 95.00% / 88.57% | 95.00% / 90.00% | 95.00% / 89.29% | **95.00% / 90.71%** |
+| **MBPP** | 354 | `pass@1` | 94.35% | 94.07% | 94.35% | **95.48%** |
+| **CodeContests** | 165 | `pass@1` | 26.67% | **30.30%** | 24.85% | 26.67% |
+| **Average** | — | `Mean` | 76.48% | **77.83%** | 76.51% | 77.45% |
+
+> **Average** is the unweighted mean across `HumanEval`, `HumanEval+` (Plus), `MBPP`, and `CodeContests`. At **19.6% smaller expert storage**, **RoBMQ** surpasses both 4-bit **AWQ** (`+0.97%`) and 4-bit **OmniQuant** (`+0.94%`) overall while achieving the highest `HumanEval+` and `MBPP` scores across all methods.
 
 ---
 
@@ -159,7 +162,7 @@ CUDA_VISIBLE_DEVICES="" python -B -m unittest discover -s tests -v
 
 **RoBMQ** demonstrates that coupling **multi-domain unbiased routing statistics**, **exact physical-budget global ILP allocation**, and **bit-aware AWQ + routing-weighted INT-GPTQ** delivers a strong sub-4-bit operating point for sparse MoE deployment:
 
-- **Default `{3, 4}`-bit (`--preset balanced`, `3.340 bpw` on GLM5.3-Flash)**: Cuts expert memory by **19.6%** below 4-bit AWQ (**79.1%** below BF16) while outperforming 4-bit AWQ on `HumanEval` (`+0.61%`), `HumanEval+` (`+2.14%`), and `MBPP` (`+1.13%`), and matching 4-bit AWQ on hard competitive programming (`CodeContests` `26.67%`).
+- **Default `{3, 4}`-bit (`--preset balanced`, `3.340 bpw` on GLM5.3-Flash)**: Cuts expert memory by **19.6%** below uniform 4-bit baselines (**79.1%** below BF16), surpassing 4-bit **AWQ** (`77.45%` vs. `76.48%`) and 4-bit **OmniQuant** (`76.51%`) on average while leading all methods on `HumanEval+` (`90.71%`) and `MBPP` (`95.48%`).
 - **Flexible for custom workloads**: Supplying domain-specific calibration data (`--calib`), adjusting `--target-bits`, or adding `--layer-min-bits` / `--ep-size` constraints requires no code modifications.
 
 ---

@@ -51,25 +51,14 @@ A zero-dependency exact lower-convex-hull MCKP solver enforces global budgets to
 
 All evaluations below were conducted on a large sparse MoE LLM (**42 routed MoE layers, 288 experts/layer, top-8 routing, `group_size=128`**) served under identical vLLM TP8 evaluation protocols (`temperature=0`, `seed=0`) and isolated official judges.
 
-### 2.1 Comparison vs. 4-Bit AWQ on Coding & Competitive Programming
-
-Even with **19.6% smaller expert storage** (`3.340 bpw` vs. `4.156 bpw`) and general multi-domain calibration (whereas the holdout AWQ4 baseline used coding-specific calibration), **RoBMQ `{3, 4}`-bit** matches or outperforms 4-bit AWQ across all execution-verified coding suites:
+Even with **19.6% smaller expert storage** (`3.340 bpw` vs. `4.156 bpw`) and general multi-domain calibration (whereas the AWQ4 baseline used coding-specific calibration), **RoBMQ `{3, 4}`-bit** matches or outperforms 4-bit AWQ across all execution-verified coding suites:
 
 | Benchmark | Samples | Metric | AWQ4 (4.156b, 147.29 GiB) | **RoBMQ `{3, 4}`-bit (3.340b, 118.36 GiB)** | Delta vs. AWQ4 |
 |---|---:|---|---:|---:|---:|
-| **HumanEval** *(full)* | 164 | `pass@1` | 96.34% *(BF16: 97.56%)* | **96.95%** *(Plus: 92.68%)* | **+0.61%** |
-| **HumanEval+** *(frozen holdout, 35× tests)* | 140 | `Base / Plus` | 95.00% / 88.57% | **95.00% / 90.71%** | **0.00% / +2.14%** |
-| **MBPP** *(frozen holdout)* | 354 | `pass@1` | 94.35% (334/354) | **95.48% (338/354)** | **+1.13%** |
-| **CodeContests** *(competitive, 4K tokens)* | 165 | `pass@1` | 26.67% (44/165) | **26.67% (44/165)** | **0.00%** *(exact tie)* |
-
-### 2.2 Candidate Bit-Set Ablation at Identical 3.340-Bit Budget
-
-| Candidate Bit Set | Physical Bits | Expert Footprint | Expert Bit Mix | HumanEval `pass@1` ↑ | HumanEval+ `pass@1` ↑ |
-|---|---:|---:|---|---:|---:|
-| RoBMQ `{2, 3, 4}`-bit | 3.340 | 118.36 GiB | 2,884×2b / 4,029×3b / 5,183×4b | 90.85% | 84.76% |
-| **RoBMQ `{3, 4}`-bit *(default)*** | **3.340** | **118.36 GiB** | **9,797×3b / 2,299×4b** | **96.95%** *(+6.10%)* | **92.68%** *(+7.92%)* |
-
-> **Key Takeaway:** At the exact same `3.340`-bit physical budget (`118.36 GiB`, `0` RTN fallbacks), eliminating 2-bit experts (`{2, 3, 4}` → `{3, 4}`) boosts HumanEval by **+6.10%** and HumanEval+ by **+7.92%**, reaching within 1 problem of the full BF16 reference (`159/164` vs. `160/164`).
+| **HumanEval** | 164 | `pass@1` | 96.34% | **96.95%** | **+0.61%** |
+| **HumanEval+** | 140 | `Base / Plus` | 95.00% / 88.57% | **95.00% / 90.71%** | **0.00% / +2.14%** |
+| **MBPP** | 354 | `pass@1` | 94.35% (334/354) | **95.48% (338/354)** | **+1.13%** |
+| **CodeContests** | 165 | `pass@1` | 26.67% (44/165) | **26.67% (44/165)** | **0.00%** |
 
 ---
 
@@ -130,7 +119,7 @@ print(result.summary())
 | Preset | `target_bits` | `candidate_bits` | `cold_min_bits` | Recommended Use |
 |---|---:|---|---:|---|
 | `high_quality` | `3.60` | `(3, 4)` | `3` | Maximum fidelity close to W4, zero 2-bit experts |
-| `balanced` *(default)* | `3.34` | `(3, 4)` | `3` | Best Pareto frontier (-19.6% vs. W4, zero coding loss) |
+| `balanced` | `3.34` | `(3, 4)` | `3` | Default — best Pareto frontier (-19.6% vs. W4, zero coding loss) |
 | `compact` | `3.00` | `(2, 3, 4)` | `3` | Tight VRAM budgets requiring sub-3.1b compression |
 
 ---

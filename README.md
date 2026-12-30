@@ -51,14 +51,14 @@ A zero-dependency exact lower-convex-hull MCKP solver enforces global budgets to
 
 All evaluations below were conducted on **GLM5.3-Flash** (**42 routed MoE layers, 288 experts/layer, top-8 routing, `group_size=128`**) served under identical vLLM TP8 evaluation protocols (`temperature=0`, `seed=0`) and isolated official judges.
 
-Even with **19.6% smaller expert storage** (`3.340 bpw` vs. `4.156 bpw`) and general multi-domain calibration (whereas the AWQ4 baseline used coding-specific calibration), **RoBMQ `{3, 4}`-bit** matches or outperforms 4-bit AWQ across all execution-verified coding suites:
+Even with **19.6% smaller expert storage** (**RoBMQ**: `{3, 4}`-bit, `3.340 bpw`, `118.36 GiB` vs. **AWQ4**: `4.156 bpw`, `147.29 GiB`) and general multi-domain calibration (whereas the AWQ4 baseline used coding-specific calibration), **RoBMQ** matches or outperforms 4-bit AWQ across all execution-verified coding suites:
 
-| Benchmark | Samples | Metric | AWQ4 (4.156b, 147.29 GiB) | **RoBMQ `{3, 4}`-bit (3.340b, 118.36 GiB)** | Delta vs. AWQ4 |
+| Benchmark | Samples | Metric | AWQ4 | **RoBMQ** | Delta |
 |---|---:|---|---:|---:|---:|
 | **HumanEval** | 164 | `pass@1` | 96.34% | **96.95%** | **+0.61%** |
 | **HumanEval+** | 140 | `Base / Plus` | 95.00% / 88.57% | **95.00% / 90.71%** | **0.00% / +2.14%** |
-| **MBPP** | 354 | `pass@1` | 94.35% (334/354) | **95.48% (338/354)** | **+1.13%** |
-| **CodeContests** | 165 | `pass@1` | 26.67% (44/165) | **26.67% (44/165)** | **0.00%** |
+| **MBPP** | 354 | `pass@1` | 94.35% | **95.48%** | **+1.13%** |
+| **CodeContests** | 165 | `pass@1` | 26.67% | **26.67%** | **0.00%** |
 
 ---
 
@@ -128,7 +128,7 @@ print(result.summary())
 
 `check_compatibility()` inspects only `config.json` and `.safetensors` headers (kilobytes read):
 
-| Criterion | Supported | Fast-Fail Rejection (`UnsupportedModelError`) |
+| Criterion | Supported | Fast-Fail Rejection |
 |---|---|---|
 | Format & Dtype | Sharded / single-file `.safetensors` in `BF16` / `F16` / `F32` | `.bin`-only checkpoints; pre-quantized models (`quantization_config`, `.qweight`, FP8/INT) |
 | Architecture | Unfused 2D gated MoE: SwiGLU (`mlp.experts.*.{gate,up,down}_proj`), VLM text-backbone MoE, Mixtral (`w1/w3/w2`) | Dense (non-MoE) LLMs, fused 3D experts (`gate_up_proj`), non-gated 2-proj MoE (`fc1/fc2`) |
